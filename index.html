@@ -1,0 +1,1839 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1d26" />
+    <meta
+      name="description"
+      content="Fly Bird —— 一款零依赖、打开即玩的 HTML5 Canvas 小鸟闯关小游戏。"
+    />
+    <title>Fly Bird · 掌上飞行小游戏</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🐤%3C/text%3E%3C/svg%3E"
+    />
+    <style>
+:root {
+  --ink: #243a44;
+  --cream: #fff8e6;
+  --gold: #ffd34d;
+  --gold-deep: #c9851a;
+  --teal-deep: #0a4a5c;
+  --focus: #fff2a8;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: max(0px, env(safe-area-inset-top)) max(0px, env(safe-area-inset-right))
+    max(0px, env(safe-area-inset-bottom)) max(0px, env(safe-area-inset-left));
+  color: var(--cream);
+  font-family: "Trebuchet MS", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background:
+    radial-gradient(1100px 700px at 50% -10%, rgba(94, 196, 214, 0.35), transparent 62%),
+    radial-gradient(900px 620px at 88% 112%, rgba(255, 211, 112, 0.14), transparent 60%),
+    linear-gradient(160deg, #0d2833 0%, #081821 55%, #050f15 100%);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.3px);
+  background-size: 30px 30px;
+  -webkit-mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 72%);
+}
+
+.page {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+}
+
+.shell {
+  position: relative;
+  width: min(420px, 94vw, calc(94vh * 420 / 640));
+  width: min(420px, 94vw, calc(94dvh * 420 / 640));
+  aspect-ratio: 420 / 640;
+  border-radius: 26px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #5ec4d6;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 2px 0 rgba(255, 255, 255, 0.12) inset;
+}
+
+#game {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.hud {
+  position: absolute;
+  z-index: 5;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.best-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(10, 52, 66, 0.48);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.best-chip strong {
+  font-size: 15px;
+  color: #ffe066;
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-btn {
+  pointer-events: auto;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(10, 52, 66, 0.48);
+  color: #fff;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.icon-btn:hover {
+  background: rgba(10, 52, 66, 0.7);
+  transform: translateY(-1px);
+}
+
+.icon-btn:active {
+  transform: translateY(1px);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  text-align: center;
+  padding: 24px;
+}
+
+.overlay[hidden] {
+  display: none !important;
+}
+
+.overlay--ready {
+  justify-content: space-between;
+  padding: 11% 22px 8.5%;
+}
+
+.ready-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.kicker {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.4px;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 1px 3px rgba(8, 40, 52, 0.4);
+}
+
+.logo {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.86;
+  font-family: "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI", sans-serif;
+  font-weight: 900;
+  letter-spacing: 1px;
+  transform: rotate(-4deg);
+  filter: drop-shadow(0 10px 14px rgba(6, 38, 50, 0.25));
+}
+
+.logo-fly {
+  font-size: clamp(42px, 12.5vw, 58px);
+  color: #fff8de;
+  text-shadow:
+    0 4px 0 #0e6477,
+    0 7px 0 rgba(6, 48, 60, 0.45);
+}
+
+.logo-bird {
+  margin-top: 4px;
+  margin-left: 26px;
+  font-size: clamp(52px, 15.5vw, 72px);
+  color: var(--gold);
+  text-shadow:
+    0 5px 0 #9a5213,
+    0 8px 0 rgba(6, 48, 60, 0.4);
+}
+
+.tagline {
+  margin: 22px 0 0;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 4px rgba(6, 38, 50, 0.45);
+}
+
+.ready-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.btn {
+  pointer-events: auto;
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn--primary {
+  padding: 13px 34px;
+  border-radius: 999px;
+  border: 2.5px solid #a15a15;
+  background: linear-gradient(180deg, #ffe27a 0%, #ffc83d 100%);
+  color: #5a340e;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  box-shadow:
+    0 5px 0 #9a5513,
+    0 12px 24px rgba(8, 40, 52, 0.28);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.btn--primary:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 0 #9a5513,
+    0 14px 26px rgba(8, 40, 52, 0.3);
+}
+
+.btn--primary:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 2px 0 #9a5513,
+    0 6px 12px rgba(8, 40, 52, 0.25);
+}
+
+.btn--ghost {
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 2px solid rgba(122, 90, 52, 0.35);
+  background: transparent;
+  color: #7a5a34;
+  font-size: 15px;
+  font-weight: 700;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.btn--ghost:hover {
+  background: rgba(122, 90, 52, 0.08);
+}
+
+.btn--ghost:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.icon-btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 3px rgba(6, 38, 50, 0.35);
+}
+
+.hint--faint {
+  color: rgba(255, 255, 255, 0.64);
+  font-size: 11.5px;
+}
+
+/* 首屏底部提示落在浅色沙地上，加半透明深色胶囊保证可读性 */
+.overlay--ready .hint {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(9, 48, 61, 0.46);
+  text-shadow: none;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.overlay--ready .hint--faint {
+  background: rgba(9, 48, 61, 0.3);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.hint--dark {
+  color: #6b5a45;
+  font-size: 12px;
+  text-shadow: none;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hint--dark kbd {
+  color: #5a4632;
+  background: rgba(122, 90, 52, 0.12);
+  border-color: rgba(122, 90, 52, 0.25);
+}
+
+.overlay--paused,
+.overlay--over {
+  justify-content: center;
+  background: rgba(7, 36, 46, 0.44);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.card {
+  position: relative;
+  width: min(82%, 300px);
+  padding: 22px 22px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border-radius: 22px;
+  border: 3px solid #6b4a22;
+  background: linear-gradient(180deg, #fffdf5 0%, #fff4dc 100%);
+  color: #3b2d1d;
+  box-shadow:
+    0 8px 0 rgba(80, 52, 20, 0.35),
+    0 24px 50px rgba(4, 25, 34, 0.38);
+}
+
+.card h2 {
+  margin: 0 0 4px;
+  color: #3e2a12;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.card .kicker {
+  margin: 0 0 2px;
+  color: #a0713a;
+  text-shadow: none;
+}
+
+.card-text {
+  margin: 2px 0 12px;
+  color: #7a654a;
+  font-size: 14px;
+}
+
+.card .btn {
+  margin-top: 8px;
+}
+
+.card--compact .btn {
+  min-width: 172px;
+}
+
+.card--compact .btn--primary {
+  padding: 11px 24px;
+  font-size: 16px;
+}
+
+.card--result {
+  width: min(86%, 316px);
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  margin: 10px 0 2px;
+}
+
+.result-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  border: 1px dashed rgba(122, 90, 52, 0.28);
+  background: rgba(122, 90, 52, 0.08);
+}
+
+.result-cell span {
+  color: #8a7256;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.result-cell strong {
+  color: #3e2a12;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-cell:first-child strong {
+  color: #d97706;
+}
+
+.new-record {
+  margin: 6px 0 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 2px solid #c98a1e;
+  background: #ffe27a;
+  color: #7a4a08;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.new-record[hidden] {
+  display: none !important;
+}
+
+.card--result .btn--primary {
+  margin-top: 10px;
+  padding: 12px 34px;
+  font-size: 17px;
+}
+
+.card--result .hint--dark {
+  margin-top: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+noscript {
+  position: fixed;
+  inset: auto 0 24px;
+  text-align: center;
+  color: #ffe27a;
+  font-size: 14px;
+}
+
+@media (max-width: 520px) {
+  .shell {
+    width: min(100vw, calc(100dvh * 420 / 640));
+    border-radius: 0;
+  }
+}
+
+@media (max-height: 640px) {
+  .overlay--ready {
+    padding: 7% 14px 6%;
+  }
+
+  .logo-fly {
+    font-size: 38px;
+  }
+
+  .logo-bird {
+    margin-left: 18px;
+    font-size: 46px;
+  }
+
+  .kicker {
+    margin-bottom: 6px;
+    font-size: 10px;
+  }
+
+  .tagline {
+    margin-top: 14px;
+    font-size: 13px;
+  }
+
+  .ready-bottom {
+    gap: 6px;
+  }
+
+  .hint--faint {
+    display: none;
+  }
+
+  .btn--primary {
+    padding: 10px 26px;
+    font-size: 16px;
+  }
+
+  .card {
+    padding: 16px 18px 14px;
+  }
+
+  .card h2 {
+    font-size: 22px;
+  }
+
+  .card-text {
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+
+  .result-cell strong {
+    font-size: 25px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+</style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="shell" id="shell" aria-label="Fly Bird 游戏">
+        <canvas
+          id="game"
+          width="420"
+          height="640"
+          role="img"
+          aria-label="Fly Bird 游戏画面：控制小鸟穿过绿色管道"
+        ></canvas>
+
+        <header class="hud">
+          <div class="best-chip" aria-label="历史最高分">
+            <span aria-hidden="true">🏆</span> 最高 <strong id="best-score">0</strong>
+          </div>
+          <button id="sound-btn" class="icon-btn" type="button" aria-label="关闭声音" aria-pressed="false">
+            <span id="sound-icon" aria-hidden="true">🔊</span>
+          </button>
+        </header>
+
+        <section id="ready-screen" class="overlay overlay--ready" aria-label="开始界面">
+          <div class="ready-top">
+            <p class="kicker">HTML5 CANVAS 小游戏</p>
+            <h1 class="logo">
+              <span class="logo-fly">FLY</span>
+              <span class="logo-bird">BIRD</span>
+            </h1>
+            <p class="tagline">轻点指尖，带小鸟穿过管道</p>
+          </div>
+          <div class="ready-bottom">
+            <button id="start-btn" class="btn btn--primary" type="button">开始游戏</button>
+            <p class="hint">按 <kbd>空格</kbd> / <kbd>↑</kbd> 或点击画面起飞</p>
+            <p class="hint hint--faint"><kbd>P</kbd> 暂停 · <kbd>M</kbd> 静音</p>
+          </div>
+        </section>
+
+        <section id="paused-screen" class="overlay overlay--paused" hidden aria-label="暂停界面">
+          <div class="card card--compact">
+            <p class="kicker">PAUSED</p>
+            <h2>暂停中</h2>
+            <p class="card-text">休息一下，小鸟等你回来。</p>
+            <button id="resume-btn" class="btn btn--primary" type="button">继续游戏</button>
+            <button id="pause-restart-btn" class="btn btn--ghost" type="button">重新开始</button>
+          </div>
+        </section>
+
+        <section id="over-screen" class="overlay overlay--over" hidden aria-label="结算界面">
+          <div class="card card--result" role="dialog" aria-modal="false" aria-labelledby="over-title">
+            <p class="kicker">GAME OVER</p>
+            <h2 id="over-title">游戏结束</h2>
+            <div class="result-grid">
+              <div class="result-cell">
+                <span>本局得分</span>
+                <strong id="over-score">0</strong>
+              </div>
+              <div class="result-cell">
+                <span>历史最高</span>
+                <strong id="over-best">0</strong>
+              </div>
+            </div>
+            <p id="new-record" class="new-record" hidden>🎉 新纪录！</p>
+            <button id="restart-btn" class="btn btn--primary" type="button">再来一局</button>
+            <p class="hint hint--dark">按 <kbd>空格</kbd> 或点击画面可重新开始</p>
+          </div>
+        </section>
+
+        <div id="live-region" class="sr-only" aria-live="polite"></div>
+      </section>
+    </main>
+    <noscript>这个游戏需要启用 JavaScript 才能运行。</noscript>
+    <script>
+(() => {
+'use strict';
+// ===== js/config.js =====
+/** 画布逻辑分辨率：CSS 负责等比缩放，渲染始终使用这套坐标。 */
+const VIEW = Object.freeze({ width: 420, height: 640 });
+
+/** 地面基准线（草地顶部）。 */
+const GROUND_Y = 552;
+
+/** 待机时小鸟的基准高度。 */
+const BIRD_BASE_Y = 272;
+
+const PHYSICS = Object.freeze({
+  gravity: 1500,        // px/s²
+  flapVelocity: -420,   // px/s，向上为负
+  maxFallSpeed: 760,    // px/s，终端下落速度
+  birdRadius: 15,
+  birdX: 112,
+});
+
+const PIPES = Object.freeze({
+  width: 68,
+  startGap: 166,
+  minGap: 128,
+  gapShrinkPerPoint: 1.2,
+  maxDifficultyScore: 32,
+  spacing: 238,          // 相邻管道左边缘的水平间距
+  baseSpeed: 148,        // px/s
+  speedPerPoint: 2.2,
+  maxSpeed: 208,
+  topMargin: 72,
+  bottomMargin: 70,
+  capHeight: 26,
+  capOverhang: 5,
+  firstSpawnOffset: 86,
+  maxCenterShift: 128,   // 相邻管道缺口中心的最大纵向偏移
+});
+
+function gapForScore(score) {
+  const s = Math.max(0, Math.min(score, PIPES.maxDifficultyScore));
+  return Math.max(PIPES.minGap, PIPES.startGap - PIPES.gapShrinkPerPoint * s);
+}
+
+function speedForScore(score) {
+  const s = Math.max(0, score);
+  return Math.min(PIPES.maxSpeed, PIPES.baseSpeed + PIPES.speedPerPoint * s);
+}
+
+// ===== js/engine.js =====
+const GameState = Object.freeze({
+  READY: 'ready',
+  PLAYING: 'playing',
+  PAUSED: 'paused',
+  OVER: 'over',
+});
+
+const MAX_STEP_SECONDS = 0.05;
+
+/** 圆与轴对齐矩形是否相交（包含相切）。 */
+function circleRectCollision(cx, cy, radius, rx, ry, rw, rh) {
+  if (rw <= 0 || rh <= 0) return false;
+  const closestX = Math.max(rx, Math.min(cx, rx + rw));
+  const closestY = Math.max(ry, Math.min(cy, ry + rh));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy <= radius * radius;
+}
+
+/**
+ * 纯逻辑游戏引擎：不依赖 DOM / Canvas / 浏览器 API，可直接在 Node 中测试。
+ * 事件通过回调上报，由外层负责声音、画面与界面状态。
+ */
+class FlyBirdGame {
+  constructor({
+    width = VIEW.width,
+    height = VIEW.height,
+    groundY = GROUND_Y,
+    rng = Math.random,
+    onFlap = () => {},
+    onScore = () => {},
+    onHit = () => {},
+    onStateChange = () => {},
+  } = {}) {
+    this.width = width;
+    this.height = height;
+    this.groundY = groundY;
+    this.rng = rng;
+    this.onFlap = onFlap;
+    this.onScore = onScore;
+    this.onHit = onHit;
+    this.onStateChange = onStateChange;
+
+    this.bird = {
+      x: PHYSICS.birdX,
+      y: BIRD_BASE_Y,
+      vy: 0,
+      radius: PHYSICS.birdRadius,
+      rotation: 0,
+    };
+    this.pipes = [];
+    this.score = 0;
+    this.time = 0;
+    this.distance = 0;
+    this.hitReason = null;
+    this.state = GameState.READY;
+    this._grounded = false;
+    this.reset();
+  }
+
+  reset() {
+    this.bird.x = PHYSICS.birdX;
+    this.bird.y = BIRD_BASE_Y;
+    this.bird.vy = 0;
+    this.bird.rotation = 0;
+    this.pipes = [];
+    this.score = 0;
+    this.time = 0;
+    this.distance = 0;
+    this.hitReason = null;
+    this._grounded = false;
+    this._setState(GameState.READY);
+  }
+
+  _setState(next) {
+    if (this.state === next) return;
+    const previous = this.state;
+    this.state = next;
+    this.onStateChange(next, previous);
+  }
+
+  /** 扇翅：待机时开始一局；游戏中给一个向上速度；暂停/结束后无效。 */
+  flap() {
+    if (this.state === GameState.PAUSED || this.state === GameState.OVER) return false;
+    if (this.state === GameState.READY) {
+      this._setState(GameState.PLAYING);
+      this.bird.y = BIRD_BASE_Y;
+      this.bird.vy = 0;
+      this.bird.rotation = 0;
+      this._addPipe(this.width + PIPES.firstSpawnOffset);
+    }
+    this.bird.vy = PHYSICS.flapVelocity;
+    this._rotateBird();
+    this.onFlap();
+    return true;
+  }
+
+  /** 仅允许在 PLAYING <-> PAUSED 之间切换；返回是否切换成功。 */
+  setPaused(paused) {
+    if (paused && this.state === GameState.PLAYING) {
+      this._setState(GameState.PAUSED);
+      return true;
+    }
+    if (!paused && this.state === GameState.PAUSED) {
+      this._setState(GameState.PLAYING);
+      return true;
+    }
+    return false;
+  }
+
+  update(dt) {
+    if (!(dt > 0)) return;
+    dt = Math.min(dt, MAX_STEP_SECONDS);
+    if (this.state === GameState.PAUSED) return;
+
+    this.time += dt;
+
+    if (this.state === GameState.READY) {
+      this.bird.y = BIRD_BASE_Y + Math.sin(this.time * 3.2) * 7;
+      this.bird.vy = 0;
+      this.bird.rotation = Math.sin(this.time * 3.2) * 0.08;
+      return;
+    }
+
+    if (this.state === GameState.OVER) {
+      // 撞击后让小鸟继续下落到地面；管道与分数冻结。
+      if (!this._grounded) {
+        this.bird.vy = Math.min(PHYSICS.maxFallSpeed, this.bird.vy + PHYSICS.gravity * dt);
+        this._rotateBird();
+        this.bird.y += this.bird.vy * dt;
+        if (this.bird.y + this.bird.radius >= this.groundY) {
+          this.bird.y = this.groundY - this.bird.radius;
+          this.bird.vy = 0;
+          this._grounded = true;
+        }
+      }
+      return;
+    }
+
+    // ---- PLAYING ----
+    this.bird.vy = Math.min(PHYSICS.maxFallSpeed, this.bird.vy + PHYSICS.gravity * dt);
+    this._rotateBird();
+    this.bird.y += this.bird.vy * dt;
+
+    // 顶部不判负，只把小鸟挡在画面内。
+    if (this.bird.y - this.bird.radius < 0) {
+      this.bird.y = this.bird.radius;
+      if (this.bird.vy < 0) this.bird.vy = 0;
+    }
+
+    const speed = speedForScore(this.score);
+    this.distance += speed * dt;
+    for (const pipe of this.pipes) pipe.x -= speed * dt;
+
+    // 管道队列：最后一根到达生成线时，在其后等距补一根新管道。
+    const last = this.pipes[this.pipes.length - 1];
+    if (!last) {
+      this._addPipe(this.width + PIPES.firstSpawnOffset);
+    } else if (last.x + PIPES.spacing <= this.width + PIPES.firstSpawnOffset) {
+      this._addPipe(last.x + PIPES.spacing);
+    }
+    this.pipes = this.pipes.filter((pipe) => pipe.x + pipe.width > -30);
+
+    // 触地
+    if (this.bird.y + this.bird.radius >= this.groundY) {
+      this.bird.y = this.groundY - this.bird.radius;
+      this.bird.vy = 0;
+      this._grounded = true;
+      this._die('ground');
+      return;
+    }
+
+    // 撞管道（先判碰撞、后计分，避免擦边撞管还加分）
+    for (const pipe of this.pipes) {
+      if (this._collidesWithPipe(pipe)) {
+        this._die('pipe');
+        return;
+      }
+    }
+
+    // 计分：管道右缘越过小鸟中心，且每根只计一次
+    for (const pipe of this.pipes) {
+      if (!pipe.scored && pipe.x + pipe.width < this.bird.x) {
+        pipe.scored = true;
+        this.score += 1;
+        this.onScore(this.score);
+      }
+    }
+  }
+
+  _die(reason) {
+    this.hitReason = reason;
+    this._setState(GameState.OVER);
+    this.onHit(reason);
+  }
+
+  _rotateBird() {
+    this.bird.rotation = Math.max(-0.55, Math.min(1.3, this.bird.vy / 600));
+  }
+
+  _collidesWithPipe(pipe) {
+    const { x, y, radius } = this.bird;
+    return (
+      circleRectCollision(x, y, radius, pipe.x, 0, pipe.width, pipe.gapTop) ||
+      circleRectCollision(
+        x,
+        y,
+        radius,
+        pipe.x,
+        pipe.gapBottom,
+        pipe.width,
+        this.groundY - pipe.gapBottom,
+      )
+    );
+  }
+
+  _nextGapCenter(gap) {
+    const min = PIPES.topMargin + gap / 2;
+    const max = this.groundY - PIPES.bottomMargin - gap / 2;
+    let center = min + this.rng() * (max - min);
+    const previous = this.pipes[this.pipes.length - 1];
+    if (previous) {
+      const previousCenter = (previous.gapTop + previous.gapBottom) / 2;
+      center = Math.min(
+        previousCenter + PIPES.maxCenterShift,
+        Math.max(previousCenter - PIPES.maxCenterShift, center),
+      );
+    }
+    return Math.max(min, Math.min(max, center));
+  }
+
+  _addPipe(x) {
+    const gap = gapForScore(this.score);
+    const center = this._nextGapCenter(gap);
+    const gapTop = Math.floor(center - gap / 2);
+    this.pipes.push({
+      x,
+      width: PIPES.width,
+      gapTop,
+      gapBottom: gapTop + gap,
+      gap,
+      scored: false,
+    });
+  }
+}
+
+// ===== js/audio.js =====
+/**
+ * 零素材音效：全部用 Web Audio API 现场合成。
+ * 浏览器要求用户手势后才能出声，因此 AudioContext 延迟到第一次播放时创建。
+ */
+class Sound {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+  }
+
+  setEnabled(enabled) {
+    this.enabled = Boolean(enabled);
+  }
+
+  _context() {
+    if (!this.enabled) return null;
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return null;
+    if (!this.ctx) {
+      try {
+        this.ctx = new AudioCtor();
+      } catch {
+        return null;
+      }
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  _tone({ freq, endFreq = freq, duration, type = 'sine', gain, delay = 0 }) {
+    const ctx = this._context();
+    if (!ctx) return;
+    const start = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const envelope = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + duration);
+    }
+    envelope.gain.setValueAtTime(0.0001, start);
+    envelope.gain.exponentialRampToValueAtTime(gain, start + 0.012);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(envelope);
+    envelope.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + duration + 0.04);
+  }
+
+  _noise({ duration, gain, cutoff = 1200, delay = 0 }) {
+    const ctx = this._context();
+    if (!ctx) return;
+    const start = ctx.currentTime + delay;
+    const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i += 1) {
+      const fade = 1 - i / frames;
+      data[i] = (Math.random() * 2 - 1) * fade;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoff, start);
+    const envelope = ctx.createGain();
+    envelope.gain.setValueAtTime(gain, start);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    source.connect(filter);
+    filter.connect(envelope);
+    envelope.connect(ctx.destination);
+    source.start(start);
+    source.stop(start + duration + 0.03);
+  }
+
+  playFlap() {
+    this._tone({ freq: 520, endFreq: 260, duration: 0.12, type: 'triangle', gain: 0.08 });
+    this._noise({ duration: 0.07, gain: 0.025, cutoff: 1600 });
+  }
+
+  playScore() {
+    this._tone({ freq: 880, duration: 0.09, type: 'sine', gain: 0.075 });
+    this._tone({ freq: 1320, duration: 0.14, type: 'sine', gain: 0.065, delay: 0.08 });
+  }
+
+  playHit() {
+    this._tone({ freq: 170, endFreq: 55, duration: 0.28, type: 'triangle', gain: 0.13 });
+    this._noise({ duration: 0.18, gain: 0.07, cutoff: 520 });
+  }
+}
+
+// ===== js/renderer.js =====
+const TAU = Math.PI * 2;
+
+const BUILDINGS = [
+  { x: -12, w: 46, h: 66 },
+  { x: 34, w: 32, h: 92 },
+  { x: 66, w: 50, h: 70 },
+  { x: 116, w: 34, h: 104 },
+  { x: 150, w: 54, h: 78 },
+  { x: 204, w: 36, h: 96 },
+  { x: 240, w: 46, h: 62 },
+  { x: 286, w: 38, h: 108 },
+  { x: 324, w: 50, h: 74 },
+  { x: 374, w: 34, h: 92 },
+  { x: 408, w: 40, h: 66 },
+];
+
+const CLOUDS = [
+  { x: 36, y: 84, scale: 1.05, speed: 5.5, alpha: 0.88 },
+  { x: 196, y: 142, scale: 0.66, speed: 4.0, alpha: 0.72 },
+  { x: 322, y: 66, scale: 0.8, speed: 6.5, alpha: 0.8 },
+  { x: 128, y: 206, scale: 0.5, speed: 3.0, alpha: 0.6 },
+  { x: 420, y: 176, scale: 0.9, speed: 5.0, alpha: 0.75 },
+];
+
+function pathRoundRect(ctx, x, y, w, h, radius) {
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+  ctx.beginPath();
+  if (r === 0) {
+    ctx.rect(x, y, w, h);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/**
+ * Canvas 2D 渲染器：只负责把游戏状态画出来，
+ * 不修改任何游戏规则状态（除了自己的特效粒子）。
+ */
+class Renderer {
+  constructor(canvas, { reducedMotion = false } = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.reducedMotion = reducedMotion;
+    this.maxDpr = 2;
+    this.dpr = 0;
+    this.visualTime = 0;
+    this.particles = [];
+    this.flash = 0;
+    this.shake = 0;
+    this.scorePop = 1;
+    this.lastBird = { x: 112, y: BIRD_BASE_Y };
+    this.resize();
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
+    if (dpr === this.dpr) return;
+    this.dpr = dpr;
+    this.canvas.width = Math.round(VIEW.width * dpr);
+    this.canvas.height = Math.round(VIEW.height * dpr);
+  }
+
+  // ---------- 事件触发（由外层在引擎回调里调用） ----------
+  onFlap() {
+    if (this.reducedMotion) return;
+    const bird = this.lastBird;
+    for (let i = 0; i < 3; i += 1) {
+      this._addParticle({
+        x: bird.x - 14 + Math.random() * 4,
+        y: bird.y + 6 + Math.random() * 8,
+        vx: -25 - Math.random() * 55,
+        vy: (Math.random() - 0.5) * 40,
+        gravity: 30,
+        life: 0.28 + Math.random() * 0.14,
+        size: 2.2 + Math.random() * 2.2,
+        color: 'rgba(255,255,255,0.92)',
+      });
+    }
+  }
+
+  onScore(score) {
+    this.scorePop = 1.32;
+    if (this.reducedMotion) return;
+    for (let i = 0; i < 5; i += 1) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.8;
+      const speed = 40 + Math.random() * 70;
+      this._addParticle({
+        x: VIEW.width / 2 + (Math.random() - 0.5) * 42,
+        y: 86 + (Math.random() - 0.5) * 10,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed + 10,
+        gravity: 90,
+        life: 0.35 + Math.random() * 0.25,
+        size: 2 + Math.random() * 2.5,
+        color: i % 2 ? '#ffe066' : '#fff7d6',
+      });
+    }
+  }
+
+  onHit() {
+    this.flash = this.reducedMotion ? 0.25 : 0.9;
+    if (this.reducedMotion) return;
+    this.shake = 0.32;
+    const bird = this.lastBird;
+    const colors = ['#ffd34d', '#ff9f1c', '#fff1b8', '#f97316', '#ffe066'];
+    for (let i = 0; i < 18; i += 1) {
+      const angle = Math.random() * TAU;
+      const speed = 60 + Math.random() * 190;
+      this._addParticle({
+        x: bird.x,
+        y: bird.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 40,
+        gravity: 560,
+        life: 0.45 + Math.random() * 0.5,
+        size: 1.8 + Math.random() * 3.2,
+        color: colors[i % colors.length],
+      });
+    }
+  }
+
+  _addParticle({ x, y, vx, vy, gravity = 0, life, size, color }) {
+    if (this.particles.length >= 180) return;
+    this.particles.push({ x, y, vx, vy, gravity, life, maxLife: life, size, color });
+  }
+
+  _updateEffects(dt) {
+    this.scorePop += (1 - this.scorePop) * Math.min(1, dt * 12);
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 3.2);
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt);
+    if (dt <= 0) return;
+    for (const p of this.particles) {
+      p.life -= dt;
+      p.vy += p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 1 - Math.min(1, dt * 1.2);
+    }
+    this.particles = this.particles.filter((p) => p.life > 0);
+  }
+
+  // ---------- 每帧渲染 ----------
+  render(game, dt = 0) {
+    const ctx = this.ctx;
+    this.resize();
+    this.lastBird.x = game.bird.x;
+    this.lastBird.y = game.bird.y;
+    if (dt > 0) this.visualTime += dt;
+    this._updateEffects(dt);
+
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, VIEW.width, VIEW.height);
+
+    this._drawSky(ctx);
+
+    ctx.save();
+    if (this.shake > 0 && !this.reducedMotion) {
+      const power = (this.shake / 0.32) * 3.5;
+      ctx.translate((Math.random() - 0.5) * power * 2, (Math.random() - 0.5) * power * 2);
+    }
+    this._drawSun(ctx);
+    this._drawClouds(ctx);
+    this._drawSkyline(ctx);
+    this._drawBushes(ctx, game);
+    this._drawPipes(ctx, game);
+    this._drawBird(ctx, game);
+    this._drawGround(ctx, game);
+    this._drawParticles(ctx);
+    this._drawScore(ctx, game);
+    ctx.restore();
+
+    if (this.flash > 0) {
+      const alpha = Math.min(this.reducedMotion ? 0.2 : 0.65, this.flash * 0.6);
+      ctx.fillStyle = `rgba(255,250,235,${alpha})`;
+      ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+    }
+  }
+
+  // ---------- 背景 ----------
+  _drawSky(ctx) {
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, '#2b95bd');
+    sky.addColorStop(0.38, '#5ec4d6');
+    sky.addColorStop(0.72, '#b6ebdf');
+    sky.addColorStop(1, '#f7efbf');
+    ctx.fillStyle = sky;
+    ctx.fillRect(-12, -12, VIEW.width + 24, VIEW.height + 24);
+  }
+
+  _drawSun(ctx) {
+    const x = 326;
+    const y = 118;
+    const glow = ctx.createRadialGradient(x, y, 8, x, y, 120);
+    glow.addColorStop(0, 'rgba(255,247,200,0.95)');
+    glow.addColorStop(0.35, 'rgba(255,236,160,0.38)');
+    glow.addColorStop(1, 'rgba(255,236,160,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, 120, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#fff4bf';
+    ctx.beginPath();
+    ctx.arc(x, y, 42, 0, TAU);
+    ctx.fill();
+  }
+
+  _drawClouds(ctx) {
+    const span = VIEW.width + 220;
+    for (const cloud of CLOUDS) {
+      const raw = (cloud.x - this.visualTime * cloud.speed) % span;
+      const x = (raw + span) % span - 110;
+      ctx.save();
+      ctx.translate(x, cloud.y);
+      ctx.scale(cloud.scale, cloud.scale);
+      ctx.globalAlpha = cloud.alpha;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-26, 6, 17, 0, TAU);
+      ctx.arc(-2, -6, 24, 0, TAU);
+      ctx.arc(24, 3, 20, 0, TAU);
+      ctx.arc(2, 12, 24, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _drawSkyline(ctx) {
+    const baseY = GROUND_Y + 4;
+    for (let i = 0; i < BUILDINGS.length; i += 1) {
+      const { x, w, h } = BUILDINGS[i];
+      const y = baseY - h;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(118, 192, 190, 0.72)' : 'rgba(140, 208, 202, 0.66)';
+      pathRoundRect(ctx, x, y, w, h, 3);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.20)';
+      ctx.fillRect(x + 3, y + 4, w - 6, 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.26)';
+      for (let wy = y + 13; wy < baseY - 8; wy += 14) {
+        for (let wx = x + 7; wx < x + w - 7; wx += 11) {
+          ctx.fillRect(wx, wy, 5, 7);
+        }
+      }
+    }
+  }
+
+  _drawBushes(ctx, game) {
+    const ambient = game.state === GameState.READY ? this.visualTime * 22 : 0;
+    const scroll = (game.distance * 0.35 + ambient) % 86;
+    ctx.fillStyle = '#62b97d';
+    for (let i = -1; i < 7; i += 1) {
+      const cx = i * 86 - scroll;
+      const base = GROUND_Y + 6;
+      ctx.beginPath();
+      ctx.arc(cx, base - 6, 24, Math.PI, 0);
+      ctx.arc(cx + 30, base - 2, 18, Math.PI, 0);
+      ctx.arc(cx - 28, base - 2, 16, Math.PI, 0);
+      ctx.fill();
+    }
+  }
+
+  // ---------- 管道 ----------
+  _pipeGradient(ctx, x, w) {
+    const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+    grad.addColorStop(0, '#2e8b3f');
+    grad.addColorStop(0.18, '#58b84b');
+    grad.addColorStop(0.4, '#8fe368');
+    grad.addColorStop(0.62, '#5cc051');
+    grad.addColorStop(1, '#257a38');
+    return grad;
+  }
+
+  _drawPipeBody(ctx, x, y, w, h) {
+    if (h <= 0) return;
+    ctx.fillStyle = this._pipeGradient(ctx, x, w);
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.20)';
+    ctx.fillRect(x + w * 0.16, y, w * 0.09, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.10)';
+    ctx.fillRect(x + w * 0.78, y, w * 0.09, h);
+    ctx.strokeStyle = '#1b6430';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x + 1.25, y, w - 2.5, h);
+  }
+
+  _drawPipeCap(ctx, x, y, w, h) {
+    const capX = x - PIPES.capOverhang;
+    const capW = w + PIPES.capOverhang * 2;
+    const draw = () => pathRoundRect(ctx, capX, y, capW, h, 6);
+    draw();
+    ctx.fillStyle = this._pipeGradient(ctx, capX, capW);
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(capX + capW * 0.14, y, capW * 0.09, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.10)';
+    ctx.fillRect(capX + capW * 0.79, y, capW * 0.08, h);
+    ctx.restore();
+    draw();
+    ctx.strokeStyle = '#1b6430';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  _drawPipes(ctx, game) {
+    for (const pipe of game.pipes) {
+      const { x, width, gapTop, gapBottom } = pipe;
+      const capH = PIPES.capHeight;
+      const topBodyBottom = gapTop - capH + 2;
+      if (topBodyBottom > 0) this._drawPipeBody(ctx, x, 0, width, topBodyBottom);
+      this._drawPipeCap(ctx, x, gapTop - capH, width, capH);
+      const bottomBodyTop = gapBottom + capH - 2;
+      if (bottomBodyTop < GROUND_Y) {
+        this._drawPipeBody(ctx, x, bottomBodyTop, width, GROUND_Y - bottomBodyTop);
+      }
+      this._drawPipeCap(ctx, x, gapBottom, width, capH);
+    }
+  }
+
+  // ---------- 小鸟 ----------
+  _drawBird(ctx, game) {
+    const bird = game.bird;
+    ctx.save();
+    ctx.translate(bird.x, bird.y);
+    ctx.rotate(bird.rotation);
+
+    // 尾羽
+    ctx.fillStyle = '#f59e2b';
+    ctx.strokeStyle = '#8c4d13';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-13, -2);
+    ctx.lineTo(-24, -7);
+    ctx.lineTo(-20, 2);
+    ctx.lineTo(-24, 7);
+    ctx.lineTo(-11, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 身体
+    const bodyGradient = ctx.createLinearGradient(0, -15, 0, 15);
+    bodyGradient.addColorStop(0, '#ffe066');
+    bodyGradient.addColorStop(0.55, '#ffc83d');
+    bodyGradient.addColorStop(1, '#f59a1c');
+    ctx.fillStyle = bodyGradient;
+    ctx.strokeStyle = '#8c4d13';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 13.5, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+
+    // 肚皮高光（裁剪在身体内）
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 13.5, 0, 0, TAU);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,245,200,0.72)';
+    ctx.beginPath();
+    ctx.ellipse(1, 8, 12, 8, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    // 翅膀：待机慢扇，游戏中快扇
+    const wingSpeed = game.state === GameState.READY ? 7 : 22;
+    const wingAngle =
+      Math.sin(this.visualTime * wingSpeed) * (game.state === GameState.READY ? 0.38 : 0.52) -
+      (game.state === GameState.PLAYING ? 0.15 : 0);
+    ctx.save();
+    ctx.translate(-4, 2);
+    ctx.rotate(wingAngle);
+    ctx.fillStyle = '#ffd34d';
+    ctx.strokeStyle = '#8c4d13';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(-3, 1, 9.5, 6, -0.3, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 腮红
+    ctx.fillStyle = 'rgba(255,120,90,0.42)';
+    ctx.beginPath();
+    ctx.arc(-2, 4.5, 3.2, 0, TAU);
+    ctx.fill();
+
+    // 眼睛
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#6b3b0d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(6, -5.5, 5.4, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#1e1a16';
+    ctx.beginPath();
+    ctx.arc(8, -5.5, 2.5, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.arc(8.9, -6.5, 0.9, 0, TAU);
+    ctx.fill();
+
+    // 鸟喙
+    ctx.fillStyle = '#ff8a1f';
+    ctx.strokeStyle = '#8c4d13';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(12, -1);
+    ctx.quadraticCurveTo(24, 2, 25, 4);
+    ctx.quadraticCurveTo(20, 8, 12, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(140,77,19,0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(13, 3.2);
+    ctx.lineTo(23, 4.4);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // ---------- 地面 ----------
+  _drawGround(ctx, game) {
+    const width = VIEW.width + 24;
+    const left = -12;
+    const scroll = game.distance + (game.state === GameState.READY ? this.visualTime * 70 : 0);
+
+    // 草地
+    ctx.fillStyle = '#7fcf5a';
+    ctx.fillRect(left, GROUND_Y, width, 14);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, GROUND_Y, width, 14);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.20)';
+    for (let i = -1; i < 32; i += 1) {
+      const x = i * 18 - (scroll % 18);
+      ctx.beginPath();
+      ctx.moveTo(x, GROUND_Y + 13);
+      ctx.lineTo(x + 8, GROUND_Y + 1);
+      ctx.lineTo(x + 14, GROUND_Y + 1);
+      ctx.lineTo(x + 6, GROUND_Y + 13);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#5eb148';
+    ctx.fillRect(left, GROUND_Y + 12, width, 3);
+
+    // 沙地
+    const sand = ctx.createLinearGradient(0, GROUND_Y + 15, 0, VIEW.height);
+    sand.addColorStop(0, '#e7d993');
+    sand.addColorStop(1, '#cdb96b');
+    ctx.fillStyle = sand;
+    ctx.fillRect(left, GROUND_Y + 15, width, VIEW.height - GROUND_Y - 15 + 12);
+    ctx.fillStyle = 'rgba(106,82,32,0.28)';
+    ctx.fillRect(left, GROUND_Y + 15, width, 2);
+
+    // 斜纹
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, GROUND_Y + 17, width, VIEW.height - GROUND_Y - 17 + 12);
+    ctx.clip();
+    const period = 26;
+    const offset = scroll % period;
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    for (let x = -period; x < VIEW.width + period * 2; x += period) {
+      ctx.beginPath();
+      ctx.moveTo(x - offset, GROUND_Y + 17);
+      ctx.lineTo(x - offset + 12, GROUND_Y + 17);
+      ctx.lineTo(x - offset + 28, VIEW.height + 12);
+      ctx.lineTo(x - offset + 16, VIEW.height + 12);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.045)';
+    for (let x = -period * 2; x < VIEW.width + period * 2; x += period) {
+      ctx.beginPath();
+      ctx.moveTo(x - offset + 13, GROUND_Y + 17);
+      ctx.lineTo(x - offset + 19, GROUND_Y + 17);
+      ctx.lineTo(x - offset + 35, VIEW.height + 12);
+      ctx.lineTo(x - offset + 29, VIEW.height + 12);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---------- 粒子与分数 ----------
+  _drawParticles(ctx) {
+    for (const p of this.particles) {
+      const alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (0.6 + 0.4 * alpha), 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  _drawScore(ctx, game) {
+    if (game.state !== GameState.PLAYING && game.state !== GameState.PAUSED) return;
+    ctx.save();
+    ctx.translate(VIEW.width / 2, 88);
+    ctx.scale(this.scorePop, this.scorePop);
+    ctx.font = '900 52px "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(16,55,68,0.88)';
+    ctx.lineWidth = 8;
+    ctx.strokeText(String(game.score), 0, 0);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(String(game.score), 0, 0);
+    ctx.restore();
+  }
+}
+
+// ===== js/main.js =====
+const STORAGE_KEYS = {
+  best: 'flybird.best.v1',
+  muted: 'flybird.muted.v1',
+};
+
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  canvas: $('game'),
+  ready: $('ready-screen'),
+  paused: $('paused-screen'),
+  over: $('over-screen'),
+  startBtn: $('start-btn'),
+  resumeBtn: $('resume-btn'),
+  restartBtn: $('restart-btn'),
+  pauseRestartBtn: $('pause-restart-btn'),
+  soundBtn: $('sound-btn'),
+  soundIcon: $('sound-icon'),
+  bestHud: $('best-score'),
+  overScore: $('over-score'),
+  overBest: $('over-best'),
+  newRecord: $('new-record'),
+  live: $('live-region'),
+};
+
+// ---------- 本地存储（无痕模式/禁用存储时静默降级） ----------
+function storageGet(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* ignore */
+  }
+}
+
+function readBest() {
+  const parsed = Number.parseInt(storageGet(STORAGE_KEYS.best) ?? '0', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+let best = readBest();
+let muted = storageGet(STORAGE_KEYS.muted) === '1';
+let overShowTimer = 0;
+let gameOverAt = 0;
+
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const renderer = new Renderer(els.canvas, { reducedMotion });
+const sound = new Sound();
+sound.setEnabled(!muted);
+
+const game = new FlyBirdGame({
+  onFlap: () => {
+    sound.playFlap();
+    renderer.onFlap();
+  },
+  onScore: (score) => {
+    sound.playScore();
+    renderer.onScore(score);
+  },
+  onHit: (reason) => {
+    sound.playHit();
+    renderer.onHit(reason);
+  },
+  onStateChange: (next, previous) => handleStateChange(next, previous),
+});
+
+// ---------- 界面与状态同步 ----------
+function setOverlay(name) {
+  els.ready.hidden = name !== 'ready';
+  els.paused.hidden = name !== 'paused';
+  els.over.hidden = name !== 'over';
+}
+
+function blurActive() {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body) active.blur();
+}
+
+function announce(text) {
+  els.live.textContent = '';
+  window.setTimeout(() => {
+    els.live.textContent = text;
+  }, 30);
+}
+
+function handleStateChange(next, previous) {
+  if (next === GameState.PLAYING) {
+    window.clearTimeout(overShowTimer);
+    setOverlay(null);
+    blurActive();
+    return;
+  }
+
+  if (next === GameState.READY) {
+    window.clearTimeout(overShowTimer);
+    setOverlay('ready');
+    return;
+  }
+
+  if (next === GameState.PAUSED) {
+    setOverlay('paused');
+    els.resumeBtn.focus({ preventScroll: true });
+    announce('游戏已暂停');
+    return;
+  }
+
+  if (next === GameState.OVER) {
+    gameOverAt = performance.now();
+    handleGameOver();
+    window.clearTimeout(overShowTimer);
+    overShowTimer = window.setTimeout(() => {
+      if (game.state !== GameState.OVER) return;
+      setOverlay('over');
+      els.restartBtn.focus({ preventScroll: true });
+    }, 480);
+  }
+}
+
+function handleGameOver() {
+  const score = game.score;
+  const isRecord = score > best && score > 0;
+  if (isRecord) {
+    best = score;
+    storageSet(STORAGE_KEYS.best, String(best));
+  }
+  els.overScore.textContent = String(score);
+  els.overBest.textContent = String(best);
+  els.bestHud.textContent = String(best);
+  els.newRecord.hidden = !isRecord;
+  announce(
+    `游戏结束，本局得分 ${score} 分，历史最高 ${best} 分。${isRecord ? '新纪录！' : ''}`,
+  );
+}
+
+function startRound() {
+  window.clearTimeout(overShowTimer);
+  game.reset();
+  game.flap();
+}
+
+function handleFlap() {
+  if (game.state === GameState.READY || game.state === GameState.PLAYING) {
+    game.flap();
+    return;
+  }
+  if (game.state === GameState.OVER) {
+    if (performance.now() - gameOverAt >= 520) startRound();
+  }
+}
+
+function togglePause() {
+  if (game.state === GameState.PLAYING) {
+    game.setPaused(true);
+  } else if (game.state === GameState.PAUSED) {
+    game.setPaused(false);
+  }
+}
+
+function syncSoundUi() {
+  els.soundIcon.textContent = muted ? '🔇' : '🔊';
+  els.soundBtn.setAttribute('aria-pressed', String(muted));
+  els.soundBtn.setAttribute('aria-label', muted ? '开启声音' : '关闭声音');
+  els.soundBtn.title = muted ? '开启声音 (M)' : '关闭声音 (M)';
+}
+
+function toggleMute() {
+  muted = !muted;
+  sound.setEnabled(!muted);
+  storageSet(STORAGE_KEYS.muted, muted ? '1' : '0');
+  syncSoundUi();
+  if (!muted) sound.playScore();
+  announce(muted ? '声音已关闭' : '声音已开启');
+}
+
+// ---------- 输入 ----------
+els.canvas.addEventListener('pointerdown', (event) => {
+  if (event.button !== undefined && event.button !== 0) return;
+  event.preventDefault();
+  handleFlap();
+});
+
+els.startBtn.addEventListener('click', startRound);
+els.restartBtn.addEventListener('click', startRound);
+els.pauseRestartBtn.addEventListener('click', startRound);
+els.resumeBtn.addEventListener('click', () => {
+  if (game.state === GameState.PAUSED) game.setPaused(false);
+});
+els.soundBtn.addEventListener('click', toggleMute);
+
+window.addEventListener('keydown', (event) => {
+  const code = event.code;
+  const target = event.target;
+  const interactive =
+    target instanceof Element &&
+    Boolean(target.closest('button, a, input, textarea, select, [contenteditable="true"]'));
+
+  if (code === 'KeyM') {
+    event.preventDefault();
+    toggleMute();
+    return;
+  }
+
+  if (code === 'KeyP' || code === 'Escape') {
+    if (game.state === GameState.PLAYING || game.state === GameState.PAUSED) {
+      event.preventDefault();
+      togglePause();
+    }
+    return;
+  }
+
+  const isFlapKey = code === 'Space' || code === 'ArrowUp' || code === 'KeyW' || code === 'Enter';
+  if (!isFlapKey) return;
+
+  // 焦点在按钮上时，空格/回车交给按钮自身的默认行为（可键盘操作界面）。
+  if (interactive && (code === 'Space' || code === 'Enter')) return;
+
+  if (event.repeat) {
+    if (code === 'Space' || code === 'ArrowUp') event.preventDefault();
+    return;
+  }
+
+  if (code === 'Space' || code === 'ArrowUp') event.preventDefault();
+  handleFlap();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && game.state === GameState.PLAYING) {
+    game.setPaused(true);
+  }
+});
+
+// ---------- 主循环 ----------
+let lastFrame = performance.now();
+
+function frame(now) {
+  let dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+  if (!Number.isFinite(dt) || dt < 0) dt = 0;
+  dt = Math.min(dt, 0.05);
+
+  game.update(dt);
+  renderer.render(game, game.state === GameState.PAUSED ? 0 : dt);
+  requestAnimationFrame(frame);
+}
+
+function init() {
+  els.bestHud.textContent = String(best);
+  syncSoundUi();
+  setOverlay('ready');
+  requestAnimationFrame(frame);
+}
+
+init();
+})();
+</script>
+  </body>
+</html>
